@@ -59,9 +59,9 @@ public final class DriveController {
         this.connections = new ConnectionService(store);
     }
 
-    public void start() {
+    public void start(final boolean background) {
         this.window.bind(this);
-        if (Host.MAC) MacQuit.install(this::exit);
+        if (Host.MAC) MacEvents.install(this::activated, this::exit);
         this.timer.setCycleCount(Animation.INDEFINITE);
         this.reconnect.setOnFinished(event -> this.restore());
 
@@ -71,7 +71,7 @@ public final class DriveController {
         }
 
         this.updateTray();
-        if (!this.saved.automatic() || this.tray == null || !this.saved.settings().cleanup().tray()) this.show();
+        if (!background || !this.saved.automatic() || this.tray == null || !this.saved.settings().cleanup().tray()) this.show();
         if (this.saved.automatic()) this.restore();
     }
 
@@ -121,6 +121,10 @@ public final class DriveController {
             this.refresh();
             this.timer.play();
         }
+    }
+
+    private void activated() {
+        if (!this.stage.isShowing()) this.show();
     }
 
     void show(final String page) {

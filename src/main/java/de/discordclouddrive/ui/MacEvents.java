@@ -11,14 +11,21 @@ import java.util.Map;
  */
 
 @RequiredArgsConstructor
-final class MacQuit extends Application.EventHandler {
+final class MacEvents extends Application.EventHandler {
 
     private final Application.EventHandler original;
+    private final Runnable show;
     private final Runnable exit;
 
-    static void install(final Runnable exit) {
+    static void install(final Runnable show, final Runnable exit) {
         final Application application = Application.GetApplication();
-        application.setEventHandler(new MacQuit(application.getEventHandler(), exit));
+        application.setEventHandler(new MacEvents(application.getEventHandler(), show, exit));
+    }
+
+    // click on the Dock icon
+    @Override
+    public void handleDidBecomeActiveAction(final Application application, final long time) {
+        this.show.run();
     }
 
     // JavaFX only closes the windows on Cmd+Q
