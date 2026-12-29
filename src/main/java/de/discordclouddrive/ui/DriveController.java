@@ -59,8 +59,9 @@ public final class DriveController {
         this.connections = new ConnectionService(store);
     }
 
-    public void start() {
+    public void start(final boolean background) {
         this.window.bind(this);
+        if (Host.MAC) MacEvents.install(this::activated, this::exit);
         this.timer.setCycleCount(Animation.INDEFINITE);
         this.reconnect.setOnFinished(event -> this.restore());
 
@@ -70,7 +71,7 @@ public final class DriveController {
         }
 
         this.updateTray();
-        if (!this.saved.automatic() || this.tray == null || !this.saved.settings().cleanup().tray()) this.show();
+        if (!background || !this.saved.automatic() || this.tray == null || !this.saved.settings().cleanup().tray()) this.show();
         if (this.saved.automatic()) this.restore();
     }
 
@@ -120,6 +121,10 @@ public final class DriveController {
             this.refresh();
             this.timer.play();
         }
+    }
+
+    private void activated() {
+        if (!this.stage.isShowing()) this.show();
     }
 
     void show(final String page) {
@@ -265,11 +270,33 @@ public final class DriveController {
             }
 
             this.window.notice(Language.text("connecting"), false);
-            this.run(() -> this.connections.connect(prepared.request(), prepared.login(), prepared.fresh()), this::connected);
+            this.run(() -> this.connect(prepared), this::connected);
         } catch (final IOException failure) {
             prepared.login().close();
             this.failed(failure);
         }
+    }
+
+    private Connected connect(final Prepared prepared) throws IOException {
+        try {
+            return this.connections.connect(prepared.request(), prepared.login(), prepared.fresh());
+        } catch (final IOException | RuntimeException | LinkageError failure) {
+            try {
+                final DrivePreferences stored = this.store.preferences();
+                Platform.runLater(() -> this.stored(stored));
+                DesktopStartup.apply(stored.startWithWindows());
+            } catch (final IOException unreadable) {
+                failure.addSuppressed(unreadable);
+            }
+            throw failure;
+        }
+    }
+
+    private void stored(final DrivePreferences preferences) {
+        if (preferences.equals(this.saved)) return;
+
+        this.saved = preferences;
+        if (preferences.automatic()) this.window.getForm().restore(preferences);
     }
 
     private void connected(final Connected connected) {
@@ -427,11 +454,21 @@ public final class DriveController {
         }, message -> this.window.notice(message, false));
     }
 
+    private static boolean uploaded(final Vault vault) {
+        try {
+            return vault.pending() == 0;
+        } catch (final IOException _) {
+            return false;
+        }
+    }
+
     void disconnect(final boolean exit) {
         final DriveSession current = this.session;
         if (this.operation != null || current == null) return;
 
-        if (this.stage.isShowing() && !this.window.confirm(Language.text("disconnectConfirm"))) return;
+        // nothing to ask when quitting without pending uploads
+        final boolean ask = this.stage.isShowing() && !(exit && uploaded(current.vault()));
+        if (ask && !this.window.confirm(Language.text("disconnectConfirm"))) return;
 
         this.window.notice(Language.text("disconnecting"), false);
         this.run(() -> {

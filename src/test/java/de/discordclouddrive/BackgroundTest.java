@@ -80,6 +80,29 @@ class BackgroundTest {
     }
 
     @Test
+    void keepsLoginWhenMountFails() throws IOException {
+        final SettingsStore store = new SettingsStore(this.folder.resolve("data"));
+        final Path occupied = Files.createDirectories(this.folder.resolve("occupied"));
+        Files.writeString(occupied.resolve("file.txt"), "occupied");
+        final Settings settings = new Settings(false, occupied.toString(), "", 4, 3, 16, 1, 2, 4);
+        final ConnectionService.Request request = new ConnectionService.Request(settings, "", "", "", false, false);
+        final ConnectionService service = new ConnectionService(store);
+
+        assertThrows(IOException.class, () -> service.connect(request, new Login("correct-password".toCharArray(), new char[0]), true));
+        assertEquals(4, store.load().block());
+        assertFalse(store.load().remote());
+        assertFalse(service.fresh(settings));
+
+        final Settings changed = new Settings(false, occupied.toString(), "", 6, 3, 16, 1, 2, 4);
+        final ConnectionService.Request rejected = new ConnectionService.Request(changed, "", "", "", false, false);
+        assertThrows(IOException.class, () -> service.connect(rejected, new Login("wrong-password".toCharArray(), new char[0]), false));
+        assertEquals(4, store.load().block());
+
+        assertThrows(IOException.class, () -> service.connect(rejected, new Login("correct-password".toCharArray(), new char[0]), false));
+        assertEquals(6, store.load().block());
+    }
+
+    @Test
     void relaunchSignalsFirstInstanceAndReleasesLock() throws IOException, InterruptedException {
         final CountDownLatch activated = new CountDownLatch(1);
 

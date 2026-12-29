@@ -48,7 +48,8 @@ public final class DiscordCloudDrive {
         }
 
         try (final DesktopInstance instance = new DesktopInstance(store.home())) {
-            if (!instance.acquire(Arrays.asList(arguments).contains("--background"))) return;
+            final boolean background = Arrays.asList(arguments).contains("--background");
+            if (!instance.acquire(background)) return;
 
             if (Host.WINDOWS) try {
                 IconManager.initialize();
@@ -64,7 +65,7 @@ public final class DiscordCloudDrive {
                 try {
                     final DriveController controller = new DriveController(new Stage(), store, preferences, exit::countDown);
                     instance.listen(() -> Platform.runLater(controller::show));
-                    controller.start();
+                    controller.start(background);
                 } catch (final RuntimeException | Error failure) {
                     exit.countDown();
                     throw failure;
