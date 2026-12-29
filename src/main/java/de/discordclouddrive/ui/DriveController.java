@@ -454,11 +454,21 @@ public final class DriveController {
         }, message -> this.window.notice(message, false));
     }
 
+    private static boolean uploaded(final Vault vault) {
+        try {
+            return vault.pending() == 0;
+        } catch (final IOException _) {
+            return false;
+        }
+    }
+
     void disconnect(final boolean exit) {
         final DriveSession current = this.session;
         if (this.operation != null || current == null) return;
 
-        if (this.stage.isShowing() && !this.window.confirm(Language.text("disconnectConfirm"))) return;
+        // nothing to ask when quitting without pending uploads
+        final boolean ask = this.stage.isShowing() && !(exit && uploaded(current.vault()));
+        if (ask && !this.window.confirm(Language.text("disconnectConfirm"))) return;
 
         this.window.notice(Language.text("disconnecting"), false);
         this.run(() -> {

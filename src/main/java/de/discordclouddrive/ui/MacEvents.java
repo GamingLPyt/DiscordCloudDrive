@@ -1,6 +1,7 @@
 package de.discordclouddrive.ui;
 
 import com.sun.glass.ui.Application;
+import javafx.application.Platform;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Map;
@@ -31,7 +32,7 @@ final class MacEvents extends Application.EventHandler {
     // JavaFX only closes the windows on Cmd+Q
     @Override
     public void handleQuitAction(final Application application, final long time) {
-        this.exit.run();
+        Platform.runLater(this.exit);
     }
 
     @Override
