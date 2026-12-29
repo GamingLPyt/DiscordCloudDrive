@@ -11,6 +11,7 @@ import ru.serce.jnrfuse.struct.FuseFileInfo;
 import ru.serce.jnrfuse.struct.Statvfs;
 import ru.serce.jnrfuse.struct.Timespec;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.List;
@@ -287,11 +288,12 @@ public class FuseDrive extends FuseStubFS {
     @Override
     public int statfs(final String path, final Statvfs attributes) {
         return this.call(() -> {
-            final FileStore disk = Files.getFileStore(this.profile);
+            // getFileStore would call statfs again on macOS
+            final File disk = this.profile.toFile();
             attributes.f_bsize.set(BLOCK_SIZE);
             attributes.f_frsize.set(BLOCK_SIZE);
             attributes.f_blocks.set(disk.getTotalSpace() / BLOCK_SIZE);
-            attributes.f_bfree.set(disk.getUnallocatedSpace() / BLOCK_SIZE);
+            attributes.f_bfree.set(disk.getFreeSpace() / BLOCK_SIZE);
             attributes.f_bavail.set(disk.getUsableSpace() / BLOCK_SIZE);
             attributes.f_namemax.set(255);
             return 0;
