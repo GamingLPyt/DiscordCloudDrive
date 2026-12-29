@@ -8,6 +8,7 @@ import de.discordclouddrive.configuration.SettingsStore;
 import de.discordclouddrive.configuration.SystemKeyring;
 import lombok.extern.slf4j.Slf4j;
 import de.discordclouddrive.database.Profile;
+import de.discordclouddrive.service.Vault;
 import lombok.RequiredArgsConstructor;
 
 import java.io.IOException;
@@ -53,24 +54,31 @@ public final class ConnectionService {
 
             final String protectedLogin = request.automatic() ? login.protect(settings) : "";
             final DrivePreferences preferences = new DrivePreferences(settings, request.guild(), request.guildName(), request.channelName(), request.startup(), protectedLogin);
+            final Vault vault = this.open(preferences, login);
+
+            return new Connected(DriveSession.attach(settings, profile, vault), preferences);
+        }
+    }
+
+    private Vault open(final DrivePreferences preferences, final Login login) throws IOException {
+        try {
+            final DrivePreferences previous = this.store.preferences();
+            final Vault vault = DriveSession.open(preferences.settings(), this.store.profile(preferences.settings()), login.password(), login.token());
+
+            // save before mounting, otherwise the login is lost if that fails
             try {
-                final DrivePreferences previous = this.store.preferences();
-                final DriveSession session = DriveSession.mount(settings, profile, login.password(), login.token());
-
-                try {
-                    this.store.save(preferences);
-                } catch (final IOException | RuntimeException failure) {
-                    try (session) {
-                        throw failure;
-                    }
+                this.store.save(preferences);
+            } catch (final IOException | RuntimeException failure) {
+                try (vault) {
+                    throw failure;
                 }
-                this.retire(previous);
-
-                return new Connected(session, preferences);
-            } catch (final IOException | RuntimeException | Error failure) {
-                this.retire(preferences);
-                throw failure;
             }
+            this.retire(previous);
+
+            return vault;
+        } catch (final IOException | RuntimeException | Error failure) {
+            this.retire(preferences);
+            throw failure;
         }
     }
 

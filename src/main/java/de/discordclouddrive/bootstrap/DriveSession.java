@@ -51,6 +51,19 @@ public record DriveSession(Path root, Path profile, Vault vault, FuseDrive drive
         }
     }
 
+    static DriveSession attach(final Settings settings, final Path profile, final Vault vault) throws IOException {
+        final Path root;
+        try {
+            root = Host.mountPoint(settings.drive(), profile);
+        } catch (final IOException | RuntimeException failure) {
+            try (vault) {
+                throw failure;
+            }
+        }
+
+        return attach(root, profile, vault);
+    }
+
     private static DriveSession attach(final Path root, final Path profile, final Vault vault) throws IOException {
         try {
             final FuseDrive drive = Host.WINDOWS ? new WindowsDrive(vault, profile) : new FuseDrive(vault, profile);

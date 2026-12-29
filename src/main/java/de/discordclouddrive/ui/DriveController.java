@@ -265,11 +265,33 @@ public final class DriveController {
             }
 
             this.window.notice(Language.text("connecting"), false);
-            this.run(() -> this.connections.connect(prepared.request(), prepared.login(), prepared.fresh()), this::connected);
+            this.run(() -> this.connect(prepared), this::connected);
         } catch (final IOException failure) {
             prepared.login().close();
             this.failed(failure);
         }
+    }
+
+    private Connected connect(final Prepared prepared) throws IOException {
+        try {
+            return this.connections.connect(prepared.request(), prepared.login(), prepared.fresh());
+        } catch (final IOException | RuntimeException | LinkageError failure) {
+            try {
+                final DrivePreferences stored = this.store.preferences();
+                Platform.runLater(() -> this.stored(stored));
+                DesktopStartup.apply(stored.startWithWindows());
+            } catch (final IOException unreadable) {
+                failure.addSuppressed(unreadable);
+            }
+            throw failure;
+        }
+    }
+
+    private void stored(final DrivePreferences preferences) {
+        if (preferences.equals(this.saved)) return;
+
+        this.saved = preferences;
+        if (preferences.automatic()) this.window.getForm().restore(preferences);
     }
 
     private void connected(final Connected connected) {
