@@ -61,6 +61,7 @@ public final class DriveController {
 
     public void start() {
         this.window.bind(this);
+        if (Host.MAC) MacQuit.install(this::exit);
         this.timer.setCycleCount(Animation.INDEFINITE);
         this.reconnect.setOnFinished(event -> this.restore());
 
